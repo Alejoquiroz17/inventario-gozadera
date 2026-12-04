@@ -1,4 +1,4 @@
-const CACHE = 'gozadera-v2';
+const CACHE = 'gozadera-v3';
 const FILES = [
   './', './index.html', './logo.jpg', './manifest.webmanifest',
   './icon-180.png', './icon-192.png', './icon-512.png',

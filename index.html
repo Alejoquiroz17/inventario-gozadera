@@ -247,6 +247,7 @@ function codeSheet(){
   });
 }
 function shareText(text,name,mime){
+  if(window.Android&&Android.share){Android.share(text,name,mime);return true}
   try{
     const file=new File([text],name,{type:mime});
     if(navigator.canShare&&navigator.canShare({files:[file]})){
