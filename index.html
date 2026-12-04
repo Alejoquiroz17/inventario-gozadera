@@ -1,0 +1,355 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Inventario La Gozadera</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Inventario">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="theme-color" content="#f7f7f7">
+<style>
+@font-face{font-family:Oswald;font-weight:500;src:url(oswald-latin-500-normal.woff2) format("woff2")}
+@font-face{font-family:Oswald;font-weight:600;src:url(oswald-latin-600-normal.woff2) format("woff2")}
+@font-face{font-family:Montserrat;font-weight:400;src:url(montserrat-latin-400-normal.woff2) format("woff2")}
+@font-face{font-family:Montserrat;font-weight:500;src:url(montserrat-latin-500-normal.woff2) format("woff2")}
+@font-face{font-family:Montserrat;font-weight:600;src:url(montserrat-latin-600-normal.woff2) format("woff2")}
+@font-face{font-family:Montserrat;font-weight:700;src:url(montserrat-latin-700-normal.woff2) format("woff2")}
+</style>
+<style>
+/* VOICE: festive but practical, a band's road-case checklist
+   IDEA: the stock card taped inside the accessories box
+   PICTURE: the La Gozadera logo disc heading a live stock list
+   COLOUR and TYPE: logo's off-white ground, magenta lead, lime for stock in, orange for stock out; Oswald + Montserrat like the site
+   LAYOUT: one phone column: header, counters, tabs, list; sheets slide up for entries */
+:root{color-scheme:light;--bg:#f7f7f7;--card:#fff;--ink:#1c1530;--mut:#655d75;--line:#e6e2ec;--mag:#c2126b;--lime:#3f8a12;--org:#d85c00;--soft:#fbe7f1}
+@media (prefers-color-scheme:dark){:root{color-scheme:dark;--bg:#16121f;--card:#221c2f;--ink:#f2eef8;--mut:#b3aac4;--line:#352d45;--mag:#ff5aa8;--lime:#9be15d;--org:#ffa04a;--soft:#3a1f30}}
+body{padding-top:env(safe-area-inset-top)}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Montserrat,system-ui,sans-serif;overflow-x:clip}
+h1,h2,.num{font-family:Oswald,Impact,sans-serif;font-weight:600;letter-spacing:.01em}
+button,input,select{font:inherit;color:inherit}
+button{cursor:pointer;min-height:44px;border-radius:12px;border:1px solid var(--line);background:var(--card);padding:0 14px;font-weight:600}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--mag);outline-offset:2px}
+.wrap{max-width:680px;margin:0 auto;padding:0 16px 96px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+header{display:flex;align-items:center;gap:16px;padding:18px 0 10px}
+.disc{width:92px;height:92px;border-radius:50%;background:#f7f7f7;flex:none;overflow:hidden;box-shadow:0 0 0 3px var(--card),0 6px 18px rgb(0 0 0/.12)}
+.disc img{width:100%;height:100%;object-fit:cover;display:block}
+header h1{margin:0;font-size:clamp(26px,7vw,36px);line-height:1.05;color:var(--org);font-style:italic}
+header p{margin:2px 0 0;color:var(--mut);font-size:14px}
+.sync{display:inline-flex;align-items:center;gap:6px;font-size:13px;color:var(--mut);margin-top:6px}
+.sync i{width:8px;height:8px;border-radius:50%;background:var(--mut)}
+.sync.ok i{background:var(--lime)}.sync.warn i{background:var(--org)}
+.stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:10px 0 16px}
+.stat{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:12px}
+.stat .num{font-size:30px;line-height:1}
+.stat small{display:block;color:var(--mut);font-size:13px;margin-top:4px}
+.stat.alert .num{color:var(--mag)}
+.tabs{display:flex;gap:6px;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:4px;position:sticky;top:8px;z-index:3}
+.tabs button{flex:1;border:0;background:none;border-radius:10px}
+.tabs button[aria-selected=true]{background:var(--mag);color:#fff}
+</style>
+<div class="wrap">
+<header>
+  <div class="disc"><img src="logo.jpg" alt="Logo Papayera y Chirimía La Gozadera"></div>
+  <div>
+    <h1>Inventario de accesorios</h1>
+    <p>Papayera y Chirimía La Gozadera</p>
+    <span class="sync ok" id="sync"><i></i><span>Guardado en este celular</span></span>
+  </div>
+</header>
+<div class="stats">
+  <div class="stat"><div class="num" id="sItems">0</div><small>accesorios</small></div>
+  <div class="stat"><div class="num" id="sUnits">0</div><small>unidades en bodega</small></div>
+  <div class="stat" id="sLowBox"><div class="num" id="sLow">0</div><small>por reponer</small></div>
+</div>
+<nav class="tabs" role="tablist">
+  <button role="tab" data-tab="inv" aria-selected="true">Inventario</button>
+  <button role="tab" data-tab="mov" aria-selected="false">Movimientos</button>
+</nav>
+
+<style>
+.bar{display:flex;gap:8px;margin:14px 0 10px}
+.bar input,.bar select{flex:1;min-height:44px;border:1px solid var(--line);border-radius:12px;background:var(--card);padding:0 12px;font-size:16px}
+.primary{background:var(--mag);border-color:var(--mag);color:#fff}
+.list{display:grid;gap:10px}
+.item{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:14px}
+.item .top{display:flex;align-items:flex-start;gap:12px}
+.item h2{margin:0;font-size:21px;line-height:1.15}
+.item .cat{color:var(--mut);font-size:13px}
+.item .stock{margin-left:auto;text-align:right;flex:none}
+.item .stock .num{font-size:34px;line-height:1}
+.item .stock small{display:block;color:var(--mut);font-size:12px}
+.item.low .stock .num{color:var(--mag)}
+.tag{display:inline-block;font-size:12px;font-weight:600;background:var(--soft);color:var(--mag);border-radius:99px;padding:2px 8px;margin-top:4px}
+.flow{display:flex;gap:14px;font-size:13px;color:var(--mut);margin:10px 0}
+.flow b{font-weight:700}.flow .in b{color:var(--lime)}.flow .out b{color:var(--org)}
+.acts{display:grid;grid-template-columns:1fr 1fr auto;gap:8px}
+.acts .in{color:var(--lime)}.acts .out{color:var(--org)}
+.empty{text-align:center;color:var(--mut);padding:32px 12px;background:var(--card);border:1px dashed var(--line);border-radius:18px}
+</style>
+<section id="inv">
+  <div class="bar">
+    <input id="q" type="search" placeholder="Buscar accesorio…" aria-label="Buscar accesorio">
+    <button class="primary" id="addItem">+ Nuevo</button>
+  </div>
+  <div class="list" id="items"></div>
+</section>
+
+<style>
+.day{font-weight:700;font-size:14px;color:var(--mut);margin:16px 4px 6px}
+.mv{display:grid;grid-template-columns:auto 1fr auto;gap:10px;align-items:center;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:10px 12px;margin-bottom:6px}
+.mv .q{font-family:Oswald,sans-serif;font-size:22px;white-space:nowrap;min-width:52px;text-align:center}
+.mv.in .q{color:var(--lime)}.mv.out .q{color:var(--org)}.mv.adj .q{color:var(--mag)}
+.mv .t{font-weight:600}.mv .n{font-size:13px;color:var(--mut)}
+.mv button{min-height:40px;padding:0 10px;font-size:13px}
+.backup{margin-top:24px;background:var(--card);border:1px solid var(--line);border-radius:18px;padding:16px}
+.backup h2{margin:0;font-size:22px}.backup p{color:var(--mut);font-size:14px;margin:6px 0 12px}
+.acts2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+</style>
+<section id="mov" hidden>
+  <div class="bar">
+    <select id="fItem" aria-label="Filtrar por accesorio"><option value="">Todos los accesorios</option></select>
+    <button id="copyCsv">Exportar a Excel</button>
+  </div>
+  <div id="moves"></div>
+  <div class="backup">
+    <h2>Respaldo</h2>
+    <p>Los datos se guardan solo en este celular. Envíate un respaldo de vez en cuando (por WhatsApp o correo) para no perderlos si cambias de teléfono o borras la app.</p>
+    <div class="acts2"><button id="bkSend">Enviar respaldo</button><button id="bkLoad">Restaurar respaldo</button></div>
+    <input type="file" id="bkFile" accept=".json,application/json,text/plain,*/*" hidden>
+  </div>
+</section>
+</div>
+
+<style>
+.veil{position:fixed;inset:0;background:rgb(10 5 20/.45);display:flex;align-items:flex-end;justify-content:center;z-index:10}
+.veil[hidden]{display:none}
+.sheet{background:var(--card);width:100%;max-width:560px;border-radius:22px 22px 0 0;padding:20px 18px calc(18px + env(safe-area-inset-bottom));max-height:92vh;overflow:auto;animation:up .22s ease-out}
+@keyframes up{from{transform:translateY(40px);opacity:0}}
+.sheet h2{margin:0 0 12px;font-size:26px}
+.sheet label{display:block;font-size:14px;font-weight:600;margin:10px 0 4px}
+.sheet input,.sheet select{width:100%;min-height:46px;border:1px solid var(--line);border-radius:12px;background:var(--bg);padding:0 12px;font-size:16px}
+.kinds{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.kinds button{font-size:14px;padding:0 6px}
+.kinds button[aria-pressed=true]{background:var(--ink);color:var(--card);border-color:var(--ink)}
+.row2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.foot{display:flex;gap:8px;margin-top:18px}.foot .primary{flex:1}
+.hint{font-size:13px;color:var(--mut);margin:6px 0 0}
+.err{color:var(--mag);font-size:14px;margin:8px 0 0;min-height:1em}
+.danger{color:var(--mag)}
+.toast[hidden]{display:none}
+.toast{position:fixed;left:50%;top:calc(12px + env(safe-area-inset-top));max-width:calc(100% - 24px);transform:translateX(-50%);background:var(--ink);color:var(--card);padding:10px 16px;border-radius:12px;font-size:14px;z-index:20;display:flex;gap:12px;align-items:center}
+.toast button{min-height:34px;background:none;color:inherit;border-color:currentColor}
+</style>
+<div class="veil" id="veil" hidden>
+  <form class="sheet" id="sheet" novalidate></form>
+</div>
+<div class="toast" id="toast" hidden></div>
+
+<script>
+{
+const $=s=>document.querySelector(s);
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const today=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
+const fmtDay=s=>{const [y,m,d]=s.split('-').map(Number);return new Date(y,m-1,d).toLocaleDateString('es-CO',{weekday:'long',day:'numeric',month:'long',year:'numeric'})};
+const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
+const KIND={in:'Entrada',out:'Salida',adj:'Ajuste'};
+
+let items={},moves={},ready=false,tab='inv';
+
+/* ---------- storage: this phone only ---------- */
+const LS='gozadera-inv-v1';
+const SEED=[['bombas','Bombas','Decoración','unidades'],['bengala','Bengala','Pirotecnia','unidades'],['lanza-confeti','Lanza confeti','Pirotecnia','unidades'],['antifaces','Antifaces','Vestuario','unidades'],['corbatas','Corbatas','Vestuario','unidades'],['espuma','Espuma','Animación','tarros']];
+function loadLocal(){
+  let raw=null;try{raw=localStorage.getItem(LS)}catch(e){}
+  if(raw===null){SEED.forEach(([id,name,cat,unit])=>items[id]={name,cat,unit,min:0,created:Date.now()});saveLocal();return}
+  try{const j=JSON.parse(raw);items=j.items||{};moves=j.moves||{}}catch(e){}
+}
+function saveLocal(){try{localStorage.setItem(LS,JSON.stringify({items,moves}))}catch(e){toast('No se pudo guardar en el celular.')}}
+async function put(col,id,data){if(col==='items')items[id]={...data};else moves[id]={...data};saveLocal();render()}
+async function del(col,id){if(col==='items')delete items[id];else delete moves[id];saveLocal();render()}
+function shareText(text,name,mime){
+  try{
+    const file=new File([text],name,{type:mime});
+    if(navigator.canShare&&navigator.canShare({files:[file]})){
+      navigator.share({files:[file],title:name}).catch(err=>{if(err&&err.name!=='AbortError')download(text,name,mime)});
+      return true;
+    }
+  }catch(e){}
+  return download(text,name,mime);
+}
+function download(text,name,mime){
+  try{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([text],{type:mime}));a.download=name;document.body.appendChild(a);a.click();a.remove();return true}catch(e){return false}
+}
+
+/* ---------- computed stock ---------- */
+function stats(id){
+  let inn=0,out=0,adj=0;
+  for(const m of Object.values(moves))if(m.item===id){const q=Number(m.qty)||0;if(m.kind==='in')inn+=q;else if(m.kind==='out')out+=q;else adj+=q}
+  return{inn,out,adj,stock:inn-out+adj};
+}
+
+/* ---------- render ---------- */
+function render(){
+  const q=$('#q').value.trim().toLowerCase();
+  const list=Object.entries(items).sort((a,b)=>a[1].name.localeCompare(b[1].name,'es'));
+  let units=0,low=0;
+  const cards=list.map(([id,it])=>{
+    const s=stats(id);units+=Math.max(0,s.stock);
+    const isLow=(Number(it.min)||0)>0?s.stock<=Number(it.min):s.stock<=0;
+    if(isLow)low++;
+    if(q&&!(it.name+' '+(it.cat||'')).toLowerCase().includes(q))return'';
+    return `<article class="item${isLow?' low':''}">
+      <div class="top"><div><h2>${esc(it.name)}</h2><div class="cat">${esc(it.cat||'Accesorio')} · ${esc(it.unit||'unidades')}</div>
+      ${isLow?`<span class="tag">${s.stock<=0?'Agotado':'Por reponer'}</span>`:''}</div>
+      <div class="stock"><div class="num">${s.stock}</div><small>quedan</small></div></div>
+      <div class="flow"><span class="in">Entraron <b>${s.inn}</b></span><span class="out">Gastados <b>${s.out}</b></span>${s.adj?`<span>Ajustes <b>${s.adj>0?'+':''}${s.adj}</b></span>`:''}${Number(it.min)?`<span>Mínimo ${esc(it.min)}</span>`:''}</div>
+      <div class="acts"><button class="in" data-mv="in" data-id="${esc(id)}">+ Entrada</button><button class="out" data-mv="out" data-id="${esc(id)}">− Salida</button><button data-edit="${esc(id)}" aria-label="Editar ${esc(it.name)}">Editar</button></div>
+    </article>`}).join('');
+  $('#items').innerHTML=list.length?(cards||'<div class="empty">Ningún accesorio coincide con la búsqueda.</div>')
+    :`<div class="empty">${ready?'Aún no hay accesorios. Toca <b>+ Nuevo</b> para agregar el primero.':'Cargando inventario…'}</div>`;
+  $('#sItems').textContent=list.length;$('#sUnits').textContent=units;$('#sLow').textContent=low;
+  $('#sLowBox').classList.toggle('alert',low>0);
+
+  const f=$('#fItem'),cur=f.value;
+  f.innerHTML='<option value="">Todos los accesorios</option>'+list.map(([id,it])=>`<option value="${esc(id)}">${esc(it.name)}</option>`).join('');
+  f.value=items[cur]?cur:'';
+  const mv=Object.entries(moves).filter(([,m])=>!f.value||m.item===f.value).sort((a,b)=>(b[1].date+b[1].ts).localeCompare(a[1].date+a[1].ts));
+  let last='',html='';
+  for(const [id,m] of mv){
+    if(m.date!==last){html+=`<div class="day">${esc(fmtDay(m.date))}</div>`;last=m.date}
+    const n=items[m.item]?.name||'Accesorio eliminado',qn=Number(m.qty)||0;
+    const sign=m.kind==='in'?'+':m.kind==='out'?'−':(qn>0?'+':'');
+    const extra=[m.note,m.who&&('Por '+m.who),m.cost&&('$'+Number(m.cost).toLocaleString('es-CO'))].filter(Boolean).map(esc).join(' · ');
+    html+=`<div class="mv ${esc(m.kind)}"><div class="q">${sign}${Math.abs(qn)}</div><div><div class="t">${esc(KIND[m.kind]||'')} · ${esc(n)}</div>${extra?`<div class="n">${extra}</div>`:''}</div><button data-delmv="${esc(id)}" aria-label="Borrar movimiento">Borrar</button></div>`;
+  }
+  $('#moves').innerHTML=html||`<div class="empty" style="margin-top:14px">Todavía no hay movimientos registrados.</div>`;
+}
+
+/* ---------- sheets ---------- */
+const veil=$('#veil'),sheet=$('#sheet');let onSubmit=null;
+function openSheet(html,submit){sheet.innerHTML=html;onSubmit=submit;veil.hidden=false;setTimeout(()=>sheet.querySelector('input:not([type=hidden]),select')?.focus(),60)}
+function closeSheet(){veil.hidden=true;onSubmit=null}
+veil.addEventListener('click',e=>{if(e.target===veil||e.target.closest('[data-close]'))closeSheet()});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!veil.hidden)closeSheet()});
+sheet.addEventListener('submit',e=>{e.preventDefault();onSubmit&&onSubmit(new FormData(sheet))});
+
+function itemSheet(id){
+  const it=id?items[id]:{name:'',cat:'',unit:'unidades',min:''};
+  openSheet(`<h2>${id?'Editar accesorio':'Nuevo accesorio'}</h2>
+    <label for="f-name">Nombre</label><input id="f-name" name="name" required maxlength="60" value="${esc(it.name)}" placeholder="Ej. Lanza confeti">
+    <div class="row2"><div><label for="f-cat">Categoría</label><input id="f-cat" name="cat" maxlength="40" value="${esc(it.cat)}" placeholder="Ej. Pirotecnia" list="cats"></div>
+    <div><label for="f-unit">Unidad</label><input id="f-unit" name="unit" maxlength="20" value="${esc(it.unit)}"></div></div>
+    <label for="f-min">Avisar cuando queden (mínimo)</label><input id="f-min" name="min" type="number" min="0" inputmode="numeric" value="${esc(it.min)}" placeholder="0">
+    ${id?'':`<label for="f-init">Cantidad que tienen ahora</label><input id="f-init" name="init" type="number" min="0" inputmode="numeric" placeholder="0"><p class="hint">Se registra como entrada inicial.</p>`}
+    <datalist id="cats">${[...new Set(Object.values(items).map(i=>i.cat).filter(Boolean))].map(c=>`<option value="${esc(c)}">`).join('')}</datalist>
+    <p class="err" id="err"></p>
+    <div class="foot">${id?'<button type="button" class="danger" id="delItem">Eliminar</button>':''}<button type="button" data-close>Cancelar</button><button class="primary">Guardar</button></div>`,
+  fd=>{
+    const name=String(fd.get('name')).trim();if(!name){$('#err').textContent='Escribe el nombre del accesorio.';return}
+    const nid=id||uid();
+    const data={name,cat:String(fd.get('cat')).trim(),unit:String(fd.get('unit')).trim()||'unidades',min:Math.max(0,Number(fd.get('min'))||0),created:it.created||Date.now()};
+    put('items',nid,data);
+    const init=Number(fd.get('init'))||0;
+    if(!id&&init>0)put('moves',uid(),{item:nid,kind:'in',qty:init,note:'Inventario inicial',who:'',date:today(),cost:0,ts:Date.now()});
+    closeSheet();toast(id?'Accesorio actualizado':'Accesorio agregado');
+  });
+  if(id)$('#delItem').addEventListener('click',()=>{
+    const n=Object.values(moves).filter(m=>m.item===id).length;
+    sheet.querySelector('.foot').innerHTML=`<p style="margin:0;flex:1">¿Eliminar <b>${esc(it.name)}</b>${n?` y sus ${n} movimientos`:''}? No se puede deshacer.</p><button type="button" data-close>No</button><button type="button" class="primary" id="yesDel">Sí, eliminar</button>`;
+    $('#yesDel').addEventListener('click',async()=>{closeSheet();for(const [mid,m] of Object.entries(moves))if(m.item===id)await del('moves',mid);await del('items',id);toast('Accesorio eliminado')});
+  });
+}
+
+function moveSheet(id,kind){
+  const it=items[id],s=stats(id);
+  openSheet(`<h2>${esc(it.name)}</h2><p class="hint" style="margin-top:-6px">Quedan ${s.stock} ${esc(it.unit||'unidades')}</p>
+    <label>Tipo de movimiento</label>
+    <div class="kinds" role="group">${['in','out','adj'].map(k=>`<button type="button" data-kind="${k}" aria-pressed="${k===kind}">${k==='in'?'Entrada (compra)':k==='out'?'Salida (gasto)':'Ajuste (conteo)'}</button>`).join('')}</div>
+    <input type="hidden" name="kind" value="${kind}">
+    <label for="f-qty" id="qlab">Cantidad</label><input id="f-qty" name="qty" type="number" min="0" inputmode="numeric" required>
+    <p class="hint" id="qhint"></p>
+    <label for="f-note" id="nlab">Evento o nota</label><input id="f-note" name="note" maxlength="80">
+    <div class="row2"><div><label for="f-who">Responsable</label><input id="f-who" name="who" maxlength="40" placeholder="Opcional"></div>
+    <div><label for="f-date">Fecha</label><input id="f-date" name="date" type="date" value="${today()}" required></div></div>
+    <div id="costBox"><label for="f-cost">Costo total (COP)</label><input id="f-cost" name="cost" type="number" min="0" inputmode="numeric" placeholder="Opcional"></div>
+    <p class="err" id="err"></p>
+    <div class="foot"><button type="button" data-close>Cancelar</button><button class="primary">Registrar</button></div>`,
+  fd=>{
+    const k=fd.get('kind'),q=Number(fd.get('qty'));
+    if(!(q>=0)||fd.get('qty')===''||(k!=='adj'&&q<=0)){$('#err').textContent='Escribe una cantidad válida.';return}
+    if(k==='out'&&q>s.stock){$('#err').textContent=`Solo quedan ${s.stock}. Registra primero la entrada o haz un ajuste.`;return}
+    const qty=k==='adj'?q-s.stock:q;
+    if(k==='adj'&&qty===0){closeSheet();toast('El conteo coincide, no hubo cambios');return}
+    put('moves',uid(),{item:id,kind:k,qty,note:String(fd.get('note')).trim(),who:String(fd.get('who')).trim(),date:fd.get('date')||today(),cost:k==='in'?Math.max(0,Number(fd.get('cost'))||0):0,ts:Date.now()});
+    closeSheet();toast(`${KIND[k]} registrada: ${it.name}`);
+  });
+  const setKind=k=>{
+    sheet.querySelectorAll('[data-kind]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.kind===k));
+    sheet.kind.value=k;
+    $('#qlab').textContent=k==='adj'?'Cantidad contada (lo que hay de verdad)':k==='in'?'Cantidad comprada':'Cantidad gastada';
+    $('#qhint').textContent=k==='adj'?'El inventario quedará igual a este número.':'';
+    $('#nlab').textContent=k==='in'?'Proveedor o nota':k==='out'?'Evento (ej. Boda en Bello)':'Motivo';
+    $('#costBox').hidden=k!=='in';
+  };
+  sheet.querySelectorAll('[data-kind]').forEach(b=>b.addEventListener('click',()=>setKind(b.dataset.kind)));
+  setKind(kind);
+}
+
+/* ---------- toast ---------- */
+let tt;function toast(msg,undo){const t=$('#toast');t.innerHTML='';const s=document.createElement('span');s.textContent=msg;t.append(s);
+  if(undo){const b=document.createElement('button');b.textContent='Deshacer';b.onclick=()=>{undo();t.hidden=true};t.append(b)}
+  t.hidden=false;clearTimeout(tt);tt=setTimeout(()=>t.hidden=true,undo?6000:2600)}
+
+/* ---------- events ---------- */
+document.querySelectorAll('[data-tab]').forEach(b=>b.addEventListener('click',()=>{tab=b.dataset.tab;
+  document.querySelectorAll('[data-tab]').forEach(x=>x.setAttribute('aria-selected',x===b));
+  $('#inv').hidden=tab!=='inv';$('#mov').hidden=tab!=='mov'}));
+$('#q').addEventListener('input',render);
+$('#fItem').addEventListener('change',render);
+$('#addItem').addEventListener('click',()=>itemSheet());
+$('#items').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
+  if(b.dataset.mv)moveSheet(b.dataset.id,b.dataset.mv);else if(b.dataset.edit)itemSheet(b.dataset.edit)});
+$('#moves').addEventListener('click',e=>{const b=e.target.closest('[data-delmv]');if(!b)return;
+  const id=b.dataset.delmv,m={...moves[id]};del('moves',id);toast('Movimiento borrado',()=>put('moves',id,m))});
+$('#copyCsv').addEventListener('click',async()=>{
+  const rows=[['Fecha','Accesorio','Tipo','Cantidad','Evento/Nota','Responsable','Costo']];
+  Object.values(moves).sort((a,b)=>(a.date+a.ts).localeCompare(b.date+b.ts)).forEach(m=>rows.push([m.date,items[m.item]?.name||'',KIND[m.kind],m.qty,m.note||'',m.who||'',m.cost||'']));
+  rows.push([]);rows.push(['Accesorio','Entraron','Gastados','Quedan']);
+  Object.entries(items).forEach(([id,it])=>{const s=stats(id);rows.push([it.name,s.inn,s.out,s.stock])});
+  const csv='﻿'+rows.map(r=>r.map(v=>'"'+String(v).replace(/"/g,'""')+'"').join(';')).join('\r\n');
+  if(!shareText(csv,'inventario-gozadera-'+today()+'.csv','text/csv'))toast('No se pudo exportar en este dispositivo');
+});
+$('#bkSend').addEventListener('click',()=>{
+  const json=JSON.stringify({app:'gozadera-inventario',version:1,saved:new Date().toISOString(),items,moves});
+  if(!shareText(json,'respaldo-gozadera-'+today()+'.json','application/json'))toast('No se pudo crear el respaldo');
+});
+$('#bkLoad').addEventListener('click',()=>$('#bkFile').click());
+$('#bkFile').addEventListener('change',async e=>{
+  const f=e.target.files[0];e.target.value='';if(!f)return;
+  let j;try{j=JSON.parse(await f.text())}catch(err){toast('Ese archivo no es un respaldo válido');return}
+  if(!j||j.app!=='gozadera-inventario'||typeof j.items!=='object'){toast('Ese archivo no es un respaldo de esta app');return}
+  const nI=Object.keys(j.items).length,nM=Object.keys(j.moves||{}).length;
+  openSheet(`<h2>Restaurar respaldo</h2><p>El respaldo tiene ${nI} accesorios y ${nM} movimientos. Reemplazará todo lo que hay ahora en este celular.</p>
+    <div class="foot"><button type="button" data-close>Cancelar</button><button class="primary">Restaurar</button></div>`,
+  ()=>{const prev={items,moves};items=j.items;moves=j.moves||{};saveLocal();render();closeSheet();
+    toast('Respaldo restaurado',()=>{items=prev.items;moves=prev.moves;saveLocal();render()})});
+});
+
+/* ---------- start ---------- */
+loadLocal();ready=true;render();
+try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(e){}
+if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost'))navigator.serviceWorker.register('sw.js').catch(()=>{});
+}
+</script>
+</body>
+</html>

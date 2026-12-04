@@ -1,0 +1,15 @@
+{
+  "name": "Inventario La Gozadera",
+  "short_name": "Inventario",
+  "description": "Control de accesorios de Papayera y Chirimía La Gozadera",
+  "lang": "es",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#f7f7f7",
+  "theme_color": "#c2126b",
+  "icons": [
+    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png" }
+  ]
+}
