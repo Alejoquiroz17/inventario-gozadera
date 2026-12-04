@@ -45,7 +45,7 @@ header{display:flex;align-items:center;gap:16px;padding:18px 0 10px}
 .disc img{width:100%;height:100%;object-fit:cover;display:block}
 header h1{margin:0;font-size:clamp(26px,7vw,36px);line-height:1.05;color:var(--org);font-style:italic}
 header p{margin:2px 0 0;color:var(--mut);font-size:14px}
-.sync{display:inline-flex;align-items:center;gap:6px;font-size:13px;color:var(--mut);margin-top:6px}
+.sync{display:inline-flex;align-items:center;gap:6px;font-size:13px;color:var(--mut);margin-top:4px;min-height:32px;padding:0;border:0;background:none;font-weight:500;text-align:left}
 .sync i{width:8px;height:8px;border-radius:50%;background:var(--mut)}
 .sync.ok i{background:var(--lime)}.sync.warn i{background:var(--org)}
 .stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:10px 0 16px}
@@ -63,7 +63,7 @@ header p{margin:2px 0 0;color:var(--mut);font-size:14px}
   <div>
     <h1>Inventario de accesorios</h1>
     <p>Papayera y Chirimía La Gozadera</p>
-    <span class="sync ok" id="sync"><i></i><span>Guardado en este celular</span></span>
+    <button type="button" class="sync" id="sync"><i></i><span>Cargando…</span></button>
   </div>
 </header>
 <div class="stats">
@@ -123,7 +123,7 @@ header p{margin:2px 0 0;color:var(--mut);font-size:14px}
   <div id="moves"></div>
   <div class="backup">
     <h2>Respaldo</h2>
-    <p>Los datos se guardan solo en este celular. Envíate un respaldo de vez en cuando (por WhatsApp o correo) para no perderlos si cambias de teléfono o borras la app.</p>
+    <p>El inventario se comparte con todo el grupo y queda guardado en la hoja de Google Sheets. El respaldo es una copia extra por si acaso; al restaurarlo, sus datos se suben al grupo.</p>
     <div class="acts2"><button id="bkSend">Enviar respaldo</button><button id="bkLoad">Restaurar respaldo</button></div>
     <input type="file" id="bkFile" accept=".json,application/json,text/plain,*/*" hidden>
   </div>
@@ -166,17 +166,86 @@ const KIND={in:'Entrada',out:'Salida',adj:'Ajuste'};
 
 let items={},moves={},ready=false,tab='inv';
 
-/* ---------- storage: this phone only ---------- */
-const LS='gozadera-inv-v1';
+/* ---------- storage: local cache + shared Google Sheet ---------- */
+const API='https://script.google.com/macros/s/AKfycbx3nixZ4_WULneBDgWpsX309lWhnxqXWmH3DNYxzOnT4VgN_wrHrZDIwlva9HNZLv26/exec';
+const LS='gozadera-inv-v1',LS_Q='gozadera-outbox-v1',LS_CODE='gozadera-code',LS_FIRST='gozadera-synced';
 const SEED=[['bombas','Bombas','Decoración','unidades'],['bengala','Bengala','Pirotecnia','unidades'],['lanza-confeti','Lanza confeti','Pirotecnia','unidades'],['antifaces','Antifaces','Vestuario','unidades'],['corbatas','Corbatas','Vestuario','unidades'],['espuma','Espuma','Animación','tarros']];
+const lsGet=k=>{try{return localStorage.getItem(k)}catch(e){return null}};
+const lsSet=(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}};
+let outbox=[],code='',lastSync=0,syncing=false,codeBad=false,online=true;
 function loadLocal(){
-  let raw=null;try{raw=localStorage.getItem(LS)}catch(e){}
-  if(raw===null){SEED.forEach(([id,name,cat,unit])=>items[id]={name,cat,unit,min:0,created:Date.now()});saveLocal();return}
-  try{const j=JSON.parse(raw);items=j.items||{};moves=j.moves||{}}catch(e){}
+  const raw=lsGet(LS);
+  if(raw===null){SEED.forEach(([id,name,cat,unit])=>items[id]={name,cat,unit,min:0,created:Date.now()})}
+  else{try{const j=JSON.parse(raw);items=j.items||{};moves=j.moves||{}}catch(e){}}
+  try{outbox=JSON.parse(lsGet(LS_Q)||'[]')}catch(e){outbox=[]}
+  code=lsGet(LS_CODE)||'';
+  // first time on a phone that already had its own data: send it up so nothing is lost
+  if(raw!==null&&!lsGet(LS_FIRST)&&Object.keys(moves).length){
+    for(const [id,d] of Object.entries(items))outbox.push({op:'put',col:'items',id,data:d});
+    for(const [id,d] of Object.entries(moves))outbox.push({op:'put',col:'moves',id,data:d});
+  }
+  saveLocal();
 }
-function saveLocal(){try{localStorage.setItem(LS,JSON.stringify({items,moves}))}catch(e){toast('No se pudo guardar en el celular.')}}
-async function put(col,id,data){if(col==='items')items[id]={...data};else moves[id]={...data};saveLocal();render()}
-async function del(col,id){if(col==='items')delete items[id];else delete moves[id];saveLocal();render()}
+function saveLocal(){lsSet(LS,JSON.stringify({items,moves}));lsSet(LS_Q,JSON.stringify(outbox))}
+function apply(o){const t=o.col==='items'?items:moves;if(o.op==='put')t[o.id]={...o.data};else delete t[o.id]}
+async function put(col,id,data){const o={op:'put',col,id,data:{...data}};apply(o);outbox.push(o);saveLocal();render();sync()}
+async function del(col,id){const o={op:'del',col,id};apply(o);outbox.push(o);saveLocal();render();sync()}
+
+function setSync(){
+  const s=$('#sync'),n=outbox.length;let cls='ok',txt;
+  if(!API||API.startsWith('__')){cls='warn';txt='Guardado solo en este celular'}
+  else if(!code||codeBad){cls='warn';txt=codeBad?'Código del grupo incorrecto: toca aquí':'Toca aquí para conectar con el grupo'}
+  else if(!online){cls='warn';txt=n?`Sin conexión · ${n} cambio${n>1?'s':''} por subir`:'Sin conexión · se actualiza al volver'}
+  else if(syncing&&!lastSync)txt='Conectando con el grupo…';
+  else if(n)txt=`Subiendo ${n} cambio${n>1?'s':''}…`;
+  else txt='Sincronizado con el grupo';
+  s.className='sync '+cls;s.lastElementChild.textContent=txt;
+}
+async function call(body){
+  const opt=body?{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(body),redirect:'follow'}:{redirect:'follow',cache:'no-store'};
+  const url=body?API:API+'?code='+encodeURIComponent(code)+'&t='+Date.now();
+  const ctl=new AbortController();const tm=setTimeout(()=>ctl.abort(),20000);
+  try{const r=await fetch(url,{...opt,signal:ctl.signal});return await r.json()}finally{clearTimeout(tm)}
+}
+let again=false;
+async function sync(){
+  if(!API||API.startsWith('__')||!code){setSync();return}
+  if(syncing){again=true;return}
+  syncing=true;setSync();
+  try{
+    let res;
+    if(outbox.length){
+      const batch=outbox.slice(0,200);
+      res=await call({code,ops:batch});
+      if(res&&res.ok){outbox=outbox.slice(batch.length);lsSet(LS_FIRST,'1')}
+    }else res=await call(null);
+    if(res&&res.error==='code'){codeBad=true}
+    else if(res&&res.ok){
+      codeBad=false;online=true;lastSync=Date.now();lsSet(LS_FIRST,'1');
+      items={...res.items};moves={...res.moves};
+      for(const o of outbox)apply(o);       // keep local edits not yet on the server
+      saveLocal();if(veil.hidden)render();else pendingRender=true;
+    }
+  }catch(e){online=false}
+  syncing=false;setSync();
+  if(again||outbox.length&&online&&!codeBad){again=false;setTimeout(sync,300)}
+}
+let pendingRender=false;
+function codeSheet(){
+  openSheet(`<h2>Conectar con el grupo</h2><p class="hint" style="margin-top:-4px">Escribe el código del grupo para ver y compartir el mismo inventario en todos los celulares.</p>
+    <label for="f-code">Código del grupo</label><input id="f-code" name="code" autocapitalize="characters" autocomplete="off" value="${esc(code)}" placeholder="GOZA-0000">
+    <p class="err" id="err"></p>
+    <div class="foot"><button type="button" data-close>Cancelar</button><button class="primary">Conectar</button></div>`,
+  async fd=>{
+    const c=String(fd.get('code')).trim().toUpperCase();if(!c){$('#err').textContent='Escribe el código.';return}
+    $('#err').textContent='Comprobando…';
+    const prev=code;code=c;
+    try{const r=await call(null);
+      if(r&&r.ok){codeBad=false;lsSet(LS_CODE,c);closeSheet();toast('Conectado con el grupo');sync()}
+      else{code=prev;$('#err').textContent='Ese código no es correcto.'}
+    }catch(e){code=prev;$('#err').textContent='No hay conexión. Inténtalo con internet.'}
+  });
+}
 function shareText(text,name,mime){
   try{
     const file=new File([text],name,{type:mime});
@@ -238,7 +307,7 @@ function render(){
 /* ---------- sheets ---------- */
 const veil=$('#veil'),sheet=$('#sheet');let onSubmit=null;
 function openSheet(html,submit){sheet.innerHTML=html;onSubmit=submit;veil.hidden=false;setTimeout(()=>sheet.querySelector('input:not([type=hidden]),select')?.focus(),60)}
-function closeSheet(){veil.hidden=true;onSubmit=null}
+function closeSheet(){veil.hidden=true;onSubmit=null;if(typeof pendingRender!=="undefined"&&pendingRender){pendingRender=false;render()}}
 veil.addEventListener('click',e=>{if(e.target===veil||e.target.closest('[data-close]'))closeSheet()});
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!veil.hidden)closeSheet()});
 sheet.addEventListener('submit',e=>{e.preventDefault();onSubmit&&onSubmit(new FormData(sheet))});
@@ -339,14 +408,22 @@ $('#bkFile').addEventListener('change',async e=>{
   let j;try{j=JSON.parse(await f.text())}catch(err){toast('Ese archivo no es un respaldo válido');return}
   if(!j||j.app!=='gozadera-inventario'||typeof j.items!=='object'){toast('Ese archivo no es un respaldo de esta app');return}
   const nI=Object.keys(j.items).length,nM=Object.keys(j.moves||{}).length;
-  openSheet(`<h2>Restaurar respaldo</h2><p>El respaldo tiene ${nI} accesorios y ${nM} movimientos. Reemplazará todo lo que hay ahora en este celular.</p>
+  openSheet(`<h2>Restaurar respaldo</h2><p>El respaldo tiene ${nI} accesorios y ${nM} movimientos. Se sumará al inventario del grupo (lo que tenga el mismo registro se reemplaza).</p>
     <div class="foot"><button type="button" data-close>Cancelar</button><button class="primary">Restaurar</button></div>`,
-  ()=>{const prev={items,moves};items=j.items;moves=j.moves||{};saveLocal();render();closeSheet();
-    toast('Respaldo restaurado',()=>{items=prev.items;moves=prev.moves;saveLocal();render()})});
+  ()=>{closeSheet();
+    for(const [id,d] of Object.entries(j.items))put('items',id,d);
+    for(const [id,d] of Object.entries(j.moves||{}))put('moves',id,d);
+    toast('Respaldo restaurado')});
 });
 
 /* ---------- start ---------- */
-loadLocal();ready=true;render();
+loadLocal();ready=true;render();setSync();
+$('#sync').addEventListener('click',()=>{if(!code||codeBad)codeSheet();else{toast('Actualizando…');sync()}});
+if(!code&&API&&!API.startsWith('__'))setTimeout(codeSheet,400);
+sync();
+setInterval(()=>{if(document.visibilityState==='visible')sync()},8000);
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')sync()});
+addEventListener('online',()=>{online=true;sync()});
 try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(e){}
 if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost'))navigator.serviceWorker.register('sw.js').catch(()=>{});
 }
